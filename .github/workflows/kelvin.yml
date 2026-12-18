@@ -2,6 +2,9 @@ name: Kelvin checks
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 env:
   KELVIN_VERSION: 0.2.0
 
@@ -25,7 +28,6 @@ jobs:
           mkdir kelvin-dl && cd kelvin-dl
           curl -fsSLO $base/Kelvin-linux-x86_64.tar.xz
           curl -fsSLO $base/SHA256SUMS
-          ls -l
           grep ' Kelvin-linux-x86_64.tar.xz$' SHA256SUMS | sha256sum -c -
 
       - name: Install Kelvin
@@ -41,7 +43,9 @@ jobs:
       - name: ERC
         run: kelvin sch erc --exit-code-violations -o erc.rpt board/pic_programmer.kicad_sch
 
-      - name: Fab package
+      - name: JLCPCB fab package
+        env:
+          RAYON_NUM_THREADS: 4
         run: kelvin pcb fab board/pic_programmer.kicad_pcb --preset jlcpcb -o fab
 
       - uses: actions/upload-artifact@v4
