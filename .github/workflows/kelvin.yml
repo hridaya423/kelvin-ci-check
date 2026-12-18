@@ -1,0 +1,54 @@
+name: Kelvin checks
+
+on: [push, pull_request]
+
+env:
+  KELVIN_VERSION: 0.2.0
+
+jobs:
+  board:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore the Kelvin download
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: kelvin-dl
+          key: kelvin-${{ env.KELVIN_VERSION }}-linux-x86_64
+
+      - name: Download and verify Kelvin
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          base=https://github.com/hridaya423/kelvin/releases/download/v${KELVIN_VERSION}
+          mkdir kelvin-dl && cd kelvin-dl
+          curl -fsSLO $base/Kelvin-linux-x86_64.tar.xz
+          curl -fsSLO $base/SHA256SUMS
+          ls -l
+          grep ' Kelvin-linux-x86_64.tar.xz$' SHA256SUMS | sha256sum -c -
+
+      - name: Install Kelvin
+        run: |
+          tar -xJf kelvin-dl/Kelvin-linux-x86_64.tar.xz
+          echo "$PWD/Kelvin/bin" >> "$GITHUB_PATH"
+
+      - run: kelvin version
+
+      - name: DRC
+        run: kelvin pcb drc --exit-code-violations -o drc.rpt board/pic_programmer.kicad_pcb
+
+      - name: ERC
+        run: kelvin sch erc --exit-code-violations -o erc.rpt board/pic_programmer.kicad_sch
+
+      - name: Fab package
+        run: kelvin pcb fab board/pic_programmer.kicad_pcb --preset jlcpcb -o fab
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kelvin-output
+          path: |
+            drc.rpt
+            erc.rpt
+            fab
